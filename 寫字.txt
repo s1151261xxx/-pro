@@ -1,0 +1,442 @@
+100%
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+ <title>樂齡防手抖數位寫字與簽名板（含復健練習模式）</title>
+ <script src="https://cdn.tailwindcss.com"></script>
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+ <style>
+ /* 全局高對比溫暖護眼設定 */
+ body {
+ font-family: 'Noto Sans TC', sans-serif;
+ background-color: #faf8f5;
+ color: #0f172a;
+ overflow-x: hidden;
+ -webkit-user-select: none;
+ user-select: none;
+ }
+
+ /* 確保所有互動元件具備明確點擊層級與觸控回饋 */
+ button, input[type="range"], input[type="checkbox"], label, [role="switch"] {
+ cursor: pointer;
+ touch-action: manipulation;
+ pointer-events: auto;
+ }
+
+ /* 頂部與左側欄層級防遮擋設定 */
+ #topHeader {
+ position: relative;
+ z-index: 30;
+ pointer-events: auto;
+ }
+
+ #leftSidebar {
+ position: relative;
+ z-index: 30;
+ pointer-events: auto;
+ touch-action: manipulation;
+ }
+
+ @media (min-width: 1024px) {
+ #leftSidebar {
+ width: 340px;
+ min-width: 340px;
+ max-width: 340px;
+ }
+ }
+
+ /* 右側雙層畫布區域 */
+ #rightCanvasSection {
+ position: relative;
+ z-index: 10;
+ min-width: 0;
+ overflow: hidden;
+ }
+
+ #canvasWrapper {
+ position: relative;
+ width: 100%;
+ height: 100%;
+ touch-action: none;
+ cursor: crosshair;
+ overflow: hidden;
+ -webkit-touch-callout: none;
+ -webkit-user-select: none;
+ user-select: none;
+ }
+
+ #canvasWrapper canvas {
+ position: absolute;
+ inset: 0;
+ width: 100%;
+ height: 100%;
+ display: block;
+ border-radius: 1rem;
+ }
+
+ /* 底層模板畫布：禁止攔截任何指標事件 */
+ #templateCanvas {
+ z-index: 10;
+ pointer-events: none;
+ }
+
+ /* 前景手寫畫布：接收所有筆與觸控輸入 */
+ #drawCanvas {
+ z-index: 20;
+ touch-action: none;
+ pointer-events: auto;
+ -webkit-touch-callout: none;
+ }
+
+ /* 迷宮碰壁紅框閃爍動畫 */
+ @keyframes mazeWallFlash {
+ 0% {
+ box-shadow: inset 0 0 0 14px rgba(225, 29, 72, 0.95), 0 0 36px rgba(225, 29, 72, 0.7);
+ }
+ 100% {
+ box-shadow: inset 0 0 0 0px rgba(225, 29, 72, 0), 0 0 0px rgba(225, 29, 72, 0);
+ }
+ }
+
+ .maze-wall-flash {
+ animation: mazeWallFlash 0.6s ease-out;
+ }
+
+ /* 長輩友善大滑塊樣式 */
+ input[type=range] {
+ -webkit-appearance: none;
+ appearance: none;
+ background: transparent;
+ height: 36px;
+ }
+
+ input[type=range]::-webkit-slider-thumb {
+ -webkit-appearance: none;
+ appearance: none;
+ height: 28px;
+ width: 28px;
+ border-radius: 50%;
+ background: #1e3a8a;
+ border: 3px solid #ffffff;
+ box-shadow: 0 2px 6px rgba(30, 58, 138, 0.45);
+ cursor: pointer;
+ margin-top: -9px;
+ }
+
+ input[type=range]::-webkit-slider-runnable-track {
+ width: 100%;
+ height: 10px;
+ cursor: pointer;
+ background: #cbd5e1;
+ border-radius: 999px;
+ }
+
+ input[type=range]:disabled::-webkit-slider-thumb {
+ background: #94a3b8;
+ box-shadow: none;
+ }
+
+ input[type=range]:disabled::-webkit-slider-runnable-track {
+ background: #e2e8f0;
+ }
+ </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+ <!-- 1. 頂部標題與雙模式切換列 (z-index: 30) -->
+ <header id="topHeader" class="bg-white border-b-2 border-slate-300 shadow-sm px-4 py-3.5 md:px-6">
+ <div class="max-w-7xl mx-auto flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
+ <!-- 品牌標題與副標題 -->
+ <div class="flex items-center gap-3.5">
+ <div class="bg-[#1e3a8a] text-white p-3 rounded-2xl shadow-md shrink-0">
+ <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+ <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+ </svg>
+ </div>
+ <div>
+ <h1 class="text-xl sm:text-2xl font-black tracking-tight text-[#1e3a8a]">
+ 樂齡防手抖數位寫字與簽名板
+ </h1>
+ <p class="text-sm sm:text-base text-slate-600 font-medium">
+ 結合物理防抖與移動平均濾波演算法，協助手抖長輩流暢書寫
+ </p>
+ </div>
+ </div>
+
+ <!-- 雙模式切換按鈕組 + 右側快速操作按鈕 -->
+ <div class="flex flex-wrap items-center gap-2.5">
+ <div class="inline-flex bg-slate-100 p-1.5 rounded-2xl border-2 border-slate-300 shadow-inner" role="group" aria-label="模式切換">
+ <button id="modeFreeBtn" type="button" aria-pressed="true"
+ class="px-3.5 sm:px-4 py-2.5 rounded-xl font-extrabold text-sm sm:text-base transition-all bg-[#1e3a8a] text-white shadow-sm">
+ ✍️ 自由簽名與書寫模式
+ </button>
+ <button id="modeRehabBtn" type="button" aria-pressed="false"
+ class="px-3.5 sm:px-4 py-2.5 rounded-xl font-extrabold text-sm sm:text-base transition-all text-slate-700 hover:bg-slate-200">
+ 🎯 復健練習模式
+ </button>
+ </div>
+
+ <div class="flex flex-wrap items-center gap-2">
+ <button id="headerUndoBtn" type="button"
+ class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-[#0f172a] border-2 border-slate-300 font-extrabold text-sm sm:text-base transition-all">
+ <span class="pointer-events-none">↩️ 復原上一筆</span>
+ </button>
+
+ <button id="headerClearBtn" type="button"
+ class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-800 border-2 border-rose-300 font-extrabold text-sm sm:text-base transition-all">
+ <span class="pointer-events-none">🧹 清除畫布筆跡</span>
+ </button>
+
+ <button id="exportPngBtn" type="button"
+ class="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#1e3a8a] hover:bg-blue-950 active:scale-95 text-white font-extrabold text-sm sm:text-base shadow-md transition-all">
+ <span class="pointer-events-none">💾 匯出圖片 (PNG)</span>
+ </button>
+ </div>
+ </div>
+ </div>
+ </header>
+
+ <!-- 復健練習模式專屬訓練面板 (預設隱藏，切換至復健模式後展開) -->
+ <section id="rehabPanel" class="hidden relative z-30 bg-teal-50/90 border-b-2 border-teal-300 px-4 py-4 md:px-6">
+ <div class="max-w-7xl mx-auto flex flex-col gap-4">
+ <!-- 模板選擇列 -->
+ <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+ <div class="flex items-center gap-2.5">
+ <span class="bg-[#0f766e] text-white text-sm font-black px-3 py-1 rounded-full shrink-0">復健訓練</span>
+ <h2 class="text-lg sm:text-xl font-extrabold text-teal-950">請選擇標準互動軌跡訓練模板：</h2>
+ </div>
+
+ <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full lg:w-auto">
+ <button type="button" data-template="spiral"
+ class="template-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-base border-2 transition-all bg-[#0f766e] text-white border-teal-800 shadow-md">
+ <span class="pointer-events-none">🌀 阿基米德螺旋線</span>
+ </button>
+ <button type="button" data-template="grid"
+ class="template-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-base border-2 transition-all bg-white text-slate-800 border-teal-300 hover:bg-teal-100">
+ <span class="pointer-events-none">田 九宮格與限位框</span>
+ </button>
+ <button type="button" data-template="maze"
+ class="template-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-base border-2 transition-all bg-white text-slate-800 border-teal-300 hover:bg-teal-100">
+ <span class="pointer-events-none">🎯 微型數位迷宮</span>
+ </button>
+ </div>
+ </div>
+
+ <!-- 模板參數設定 + 即時數據評估儀表板 -->
+ <div class="bg-white rounded-2xl border-2 border-teal-200 p-4 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+ <div class="flex-1 flex flex-col gap-2">
+ <div class="flex flex-wrap items-center gap-2">
+ <span id="rehabBadge" class="bg-teal-100 text-teal-900 font-extrabold text-xs sm:text-sm px-2.5 py-0.5 rounded-lg">神經內科標準測試</span>
+ <h3 id="rehabTitle" class="text-lg font-black text-[#0f172a]">阿基米德螺旋線（Archimedes Spiral）</h3>
+ </div>
+ <p id="rehabInstruction" class="text-sm sm:text-base text-slate-700 leading-relaxed">
+ 請從紅心「起點」開始，沿著藍色螺旋虛線與方向箭頭平穩描繪至藍圈「終點」，系統將即時計算偏離度與貼合精準度。
+ </p>
+
+ <!-- 模板 1：螺旋線方向切換 -->
+ <div id="spiralOptions" class="flex flex-wrap items-center gap-2 pt-1">
+ <span class="text-sm font-bold text-slate-700">描繪方向：</span>
+ <button type="button" id="spiralOutwardBtn"
+ class="px-3.5 py-2 rounded-xl text-sm font-bold bg-[#0f766e] text-white border border-teal-800 shadow-sm">
+ 由內向外（紅心起點 → 藍圈終點）
+ </button>
+ <button type="button" id="spiralInwardBtn"
+ class="px-3.5 py-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">
+ 由外向內（外圈起點 → 中心終點）
+ </button>
+ </div>
+
+ <!-- 模板 2：九宮格浮水印字樣切換 -->
+ <div id="gridOptions" class="hidden flex-wrap items-center gap-2 pt-1">
+ <span class="text-sm font-bold text-slate-700">背景浮水印字樣：</span>
+ <button type="button" data-char="永" class="grid-char-btn px-3.5 py-2 rounded-xl text-base font-bold bg-[#0f766e] text-white border border-teal-800">「永」</button>
+ <button type="button" data-char="大" class="grid-char-btn px-3.5 py-2 rounded-xl text-base font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">「大」</button>
+ <button type="button" data-char="田" class="grid-char-btn px-3.5 py-2 rounded-xl text-base font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">「田」</button>
+ <button type="button" data-char="" class="grid-char-btn px-3.5 py-2 rounded-xl text-base font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">空白限位格</button>
+ </div>
+
+ <!-- 模板 3：微型數位迷宮 5 種形狀 + 寬度 + 碰壁直接重來開關 -->
+ <div id="mazeOptions" class="hidden flex-col gap-2.5 pt-1">
+ <div class="flex flex-wrap items-center gap-2">
+ <span class="text-sm font-bold text-slate-700">迷宮形狀：</span>
+ <button type="button" data-maze="wave" class="maze-type-btn px-3 py-1.5 rounded-xl text-sm font-bold bg-[#0f766e] text-white border border-teal-800">🌊 波形窄通道</button>
+ <button type="button" data-maze="square" class="maze-type-btn px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">🔲 方形迴旋迷宮</button>
+ <button type="button" data-maze="zigzag" class="maze-type-btn px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">⚡ Z 字型階梯</button>
+ <button type="button" data-maze="ring" class="maze-type-btn px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">⭕ 圓形環狀軌道</button>
+ <button type="button" data-maze="dots" class="maze-type-btn px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200">🔢 1→6 點對點多折通道</button>
+ </div>
+
+ <div class="flex flex-wrap items-center gap-2.5">
+ <div class="inline-flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-300">
+ <span class="text-xs font-bold text-slate-600 px-2">通道寬度：</span>
+ <button type="button" data-corridor="18" class="corridor-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200">窄（高難度）</button>
+ <button type="button" data-corridor="25" class="corridor-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#0f766e] text-white shadow-sm">標準</button>
+ <button type="button" data-corridor="34" class="corridor-btn px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-200">寬（初學）</button>
+ </div>
+
+ <button type="button" id="mazeStrictToggleBtn" aria-pressed="true"
+ class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-extrabold border-2 transition-all bg-rose-600 text-white border-rose-700 shadow-sm hover:bg-rose-700 active:scale-95">
+ <span id="mazeStrictIcon" class="pointer-events-none">🔄</span>
+ <span id="mazeStrictLabel" class="pointer-events-none">碰到外框直接重來（嚴格模式）：開啟</span>
+ </button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 右側即時評估數據儀表板 -->
+ <div class="lg:w-80 bg-slate-50 rounded-xl border-2 border-slate-200 p-3.5 flex flex-col justify-center shrink-0">
+ <!-- 螺旋線評估 -->
+ <div id="metricSpiral" class="flex flex-col gap-1.5">
+ <div class="flex justify-between items-center">
+ <span class="text-sm font-bold text-slate-700">軌跡貼合精準度</span>
+ <span id="spiralAccuracyText" class="text-xl sm:text-2xl font-black text-[#1e3a8a]">-- %</span>
+ </div>
+ <div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+ <div id="spiralAccuracyBar" class="bg-[#1e3a8a] h-3 rounded-full transition-all duration-150" style="width: 0%"></div>
+ </div>
+ <div class="flex justify-between text-xs font-medium text-slate-600">
+ <span>平均偏離度：<strong id="spiralDeviationText" class="text-slate-900">0.0 px</strong></span>
+ <span id="spiralStatusText" class="text-[#0f766e] font-bold">準備開始描繪</span>
+ </div>
+ </div>
+
+ <!-- 九宮格評估 -->
+ <div id="metricGrid" class="hidden flex-col gap-1.5">
+ <div class="flex justify-between items-center">
+ <span class="text-sm font-bold text-slate-700">空間撐滿達成率</span>
+ <span id="gridCoverageText" class="text-xl sm:text-2xl font-black text-[#0f766e]">0 %</span>
+ </div>
+ <div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+ <div id="gridCoverageBar" class="bg-[#0f766e] h-3 rounded-full transition-all duration-150" style="width: 0%"></div>
+ </div>
+ <div class="text-xs font-medium text-slate-600">
+ 空間回饋：<span id="gridStatusText" class="text-amber-700 font-bold">請放大筆畫撐滿紅色限位框</span>
+ </div>
+ </div>
+
+ <!-- 迷宮評估 -->
+ <div id="metricMaze" class="hidden flex-col gap-1.5">
+ <div class="flex justify-between items-center">
+ <span id="mazeMetricTitle" class="text-sm font-bold text-slate-700">碰壁重來次數</span>
+ <span id="mazeHitsText" class="text-xl sm:text-2xl font-black text-rose-600">0 次</span>
+ </div>
+ <div class="text-xs font-medium text-slate-600">
+ 即時狀態：<span id="mazeStatusText" class="font-bold text-[#1e3a8a]">請從綠色「起點」沿通道前進</span>
+ </div>
+ </div>
+ </div>
+ </div>
+ </div>
+ </section>
+
+ <!-- 主工作區：左側控制與狀態欄 (#leftSidebar) + 右側雙層畫布 (#rightCanvasSection) -->
+ <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col lg:flex-row gap-5 items-stretch">
+
+ <!-- 左側控制與狀態欄 (寬度 340px, z-index: 30) -->
+ <aside id="leftSidebar" class="w-full bg-white rounded-2xl border-2 border-slate-300 shadow-md p-4 flex flex-col gap-3.5 shrink-0">
+
+ <!-- 卡片 1：系統狀態總覽卡片 -->
+ <div class="bg-[#faf8f5] border-2 border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col gap-2">
+ <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
+ <span class="text-xs font-black tracking-wider text-slate-600">系統狀態總覽</span>
+ <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1e3a8a] bg-blue-100/80 px-2.5 py-0.5 rounded-full border border-blue-200">
+ <span class="w-2 h-2 rounded-full bg-[#1e3a8a]"></span>全裝置就緒
+ </span>
+ </div>
+ <div class="flex items-center justify-between text-sm">
+ <span class="font-bold text-slate-600">當前模式：</span>
+ <span id="statusModeLabel" class="font-black text-[#0f172a]">自由書寫模式</span>
+ </div>
+ <div class="flex items-center justify-between text-sm">
+ <span class="font-bold text-slate-600">防抖濾波視窗：</span>
+ <span id="statusFilterWindowLabel" class="font-black text-[#0f766e]">9 點平均・阻尼 0.42</span>
+ </div>
+ <div class="text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-center">
+ ✒️ 觸控筆 / 滑鼠直接書寫・雙指滑動頁面
+ </div>
+ </div>
+
+ <!-- 卡片 2：開啟防手抖演算法大尺寸切換開關 (預設開啟) -->
+ <div id="stabilizerCard" role="switch" tabindex="0" aria-checked="true" aria-label="開啟防手抖演算法"
+ class="w-full rounded-2xl border-2 p-4 transition-all shadow-md bg-[#0f766e] text-white border-teal-800 hover:bg-teal-800 active:scale-[0.99] select-none">
+ <input type="checkbox" id="stabilizerToggle" checked class="sr-only">
+ <div class="flex items-center justify-between gap-3 pointer-events-none">
+ <div class="flex flex-col">
+ <span class="text-lg sm:text-xl font-black tracking-tight">開啟防手抖演算法</span>
+ <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-teal-100 mt-1">
+ <span id="stabilizerBadgeDot" class="w-2.5 h-2.5 rounded-full bg-teal-300 animate-pulse"></span>
+ <span id="stabilizerBadgeText">已啟動・雙層物理濾波運作中</span>
+ </span>
+ </div>
+ <span id="stabilizerSwitchTrack" class="relative inline-flex h-9 w-16 items-center rounded-full bg-teal-950/60 border border-teal-300/40 transition-colors shrink-0">
+ <span id="stabilizerSwitchThumb" class="inline-block h-7 w-7 transform rounded-full bg-white shadow-md transition-transform translate-x-8"></span>
+ </span>
+ </div>
+ </div>
+
+ <!-- 卡片 3：平滑濾波強度滑桿 + 即時濾波曲線預覽 Canvas -->
+ <div id="stabilizerControlBox" class="bg-white border-2 border-slate-200 rounded-xl p-3.5 flex flex-col gap-2 shadow-sm transition-all">
+ <div class="flex justify-between items-center">
+ <label for="smoothSlider" class="text-base font-extrabold text-[#0f172a]">平滑濾波強度</label>
+ <span id="smoothLevelBadge" class="bg-[#1e3a8a] text-white text-sm font-black px-2.5 py-0.5 rounded-lg">適中 (55%)</span>
+ </div>
+
+ <input id="smoothSlider" type="range" min="10" max="95" step="1" value="55" class="w-full">
+
+ <div class="flex justify-between text-xs font-bold text-slate-600 -mt-1">
+ <span>輕微靈敏 (10%)</span>
+ <span>適中 (55%)</span>
+ <span>強效抗震 (95%)</span>
+ </div>
+
+ <!-- 即時濾波曲線預覽 Canvas (寬度自適應、高 54px) -->
+ <div class="mt-1 bg-[#faf8f5] border border-slate-300 rounded-xl p-2 flex flex-col gap-1">
+ <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+ <span>即時濾波曲線預覽</span>
+ <span class="flex items-center gap-2">
+ <span class="inline-flex items-center gap-1"><span class="w-3 border-t-2 border-dashed border-slate-400"></span>原始抖動</span>
+ <span class="inline-flex items-center gap-1 text-[#1e3a8a]"><span class="w-3 border-t-2 border-[#1e3a8a]"></span>濾波後</span>
+ </span>
+ </div>
+ <div class="w-full h-[54px] relative">
+ <canvas id="filterPreviewCanvas" class="w-full h-[54px] block rounded-lg"></canvas>
+ </div>
+ </div>
+
+ <div id="stabilizerDisabledHint" class="hidden text-xs font-extrabold text-slate-600 bg-slate-100 p-2 rounded-lg">
+ ⚪ 已關閉防手抖，目前直接繪製原始手寫軌跡。
+ </div>
+ </div>
+
+ <!-- 卡片 4：畫筆粗細滑桿 (3px~14px) + 四色高對比墨水 -->
+ <div class="bg-white border-2 border-slate-200 rounded-xl p-3.5 flex flex-col gap-3 shadow-sm">
+ <div class="flex flex-col gap-1">
+ <div class="flex justify-between items-center">
+ <label for="strokeWidthSlider" class="text-base font-extrabold text-[#0f172a]">畫筆粗細</label>
+ <span id="strokeWidthBadge" class="text-xs font-extrabold text-[#1e3a8a] bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200">適中 (6px)</span>
+ </div>
+ <input id="strokeWidthSlider" type="range" min="3" max="14" step="1" value="6" class="w-full">
+ <div class="flex justify-between text-xs font-bold text-slate-600 -mt-1">
+ <span>細 (3px)</span>
+ <span>適中 (6px)</span>
+ <span>特粗 (14px)</span>
+ </div>
+ </div>
+
+ <div class="flex flex-col gap-1.5 pt-2 border-t border-slate-200">
+ <span class="text-base font-extrabold text-[#0f172a]">墨水顏色</span>
+ <div class="grid grid-cols-4 gap-2">
+ <button type="button" data-color="#0f172a" title="墨黑" aria-label="墨黑"
+ class="color-btn h-12 rounded-xl bg-[#0f172a] ring-4 ring-[#1e3a8a] ring-offset-2 transition-all flex items-center justify-center text-white text-sm font-black">
+ 墨黑
+ </button>
+ <button type="button" data-color="#1e3a8a" title="深藍" aria-label="深藍"
+ class="color-btn h-12 rounded-xl bg-[#1e3a8a] hover:scale-105 transition-all flex items-center justify-center text-white text-sm font-black">
+ 深藍
+ </button>
+ <button type="button" data-color="#b91c1c" title="朱紅" aria-label="朱紅"
+ class="color-btn h-12 rounded-xl bg-[#b91c1c] hover:scale-105 transition-all flex items-center justify-center text-white text-sm font-black">
